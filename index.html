@@ -1,4 +1,4 @@
-16:25 03-12-2026<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="hi">
 <head>
   <meta charset="UTF-8" />
@@ -11,11 +11,12 @@
       --primary: #1a56db;
       --primary-dark: #1e429f;
       --success: #0e9f6e;
+      --warning: #d97706;
       --text: #111827;
       --muted: #6b7280;
       --border: #e5e7eb;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
     header {
       background: var(--primary);
@@ -27,7 +28,7 @@
     }
     header h1 { margin: 0; font-size: 18px; }
     header p { margin: 4px 0 0; font-size: 12px; opacity: 0.9; }
-    .container { max-width: 1100px; margin: 16px auto; padding: 0 12px; }
+    .container { max-width: 1150px; margin: 16px auto; padding: 0 12px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -43,7 +44,7 @@
       border: 1px solid var(--border);
       padding: 10px 12px;
     }
-    input, textarea { flex: 1; min-width: 200px; background: #fff; }
+    input, textarea { flex: 1; min-width: 180px; background: #fff; }
     button {
       background: var(--primary);
       color: #fff;
@@ -52,8 +53,10 @@
       font-weight: 600;
     }
     button:hover { background: var(--primary-dark); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.secondary { background: #4b5563; }
     button.success { background: var(--success); }
+    button.warn { background: var(--warning); }
     button.danger { background: #dc2626; padding: 6px 10px; font-size: 12px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tab-btn {
@@ -83,17 +86,19 @@
       color: #92400e;
     }
     .badge.done { background: #d1fae5; color: #065f46; }
+    .badge.prio { background: #dbeafe; color: #1e40af; }
     .hidden { display: none; }
     .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
     .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
     .stat-num { font-size: 22px; font-weight: 700; color: var(--primary); }
     .stat-lbl { font-size: 12px; color: var(--muted); }
+    .status-msg { margin-top: 8px; font-size: 13px; color: var(--muted); }
   </style>
 </head>
 <body>
   <header>
     <h1>Virtual Court Allocated Date Tracker</h1>
-    <p>Pending Queue & Auto-Sorted Allocated Challans (Mobile + Desktop)</p>
+    <p>Vehicle & Challan Queue + Auto-Sorted Allocated Challans</p>
   </header>
 
   <div class="container">
@@ -102,13 +107,15 @@
         <input id="apiUrl" type="url" placeholder="Google Apps Script Web App URL paste karein..." />
         <button onclick="saveApiUrl()">Save URL</button>
         <button class="secondary" onclick="loadAllData()">Refresh</button>
+        <button id="startCheckBtn" class="success" onclick="triggerAutoCheck()">Start Auto Check</button>
       </div>
+      <div id="statusMsg" class="status-msg">Ready.</div>
     </div>
 
     <div class="stats">
       <div class="stat-box">
         <div class="stat-num" id="pendingCount">0</div>
-        <div class="stat-lbl">Pending Vehicles</div>
+        <div class="stat-lbl">Pending Entries</div>
       </div>
       <div class="stat-box">
         <div class="stat-num" id="allocatedCount">0</div>
@@ -117,10 +124,12 @@
     </div>
 
     <div class="card">
-      <h3>Naye Vehicle Numbers Add Karein (Ek line mein ek number)</h3>
+      <h3>Nayi Entry Add Karein (Vehicle No ya Challan No — Jo Pehle Mile Usse Search Hoga)</h3>
       <div class="row">
-        <textarea id="vehicleInput" rows="2" placeholder="UP27AB0071&#10;UP27AV0071"></textarea>
-        <button onclick="addVehicles()">Add to Pending</button>
+        <input id="vehicleNoInput" type="text" placeholder="Vehicle No (e.g. UP27AV0071)" />
+        <input id="challanNoInput" type="text" placeholder="Challan No (optional if Vehicle No given)" />
+        <input id="noteInput" type="text" placeholder="Owner / Note (optional)" />
+        <button onclick="addSingleEntry()">Add to Pending</button>
       </div>
     </div>
 
@@ -136,6 +145,9 @@
             <tr>
               <th>#</th>
               <th>Vehicle No</th>
+              <th>Challan No</th>
+              <th>Search Priority</th>
+              <th>Owner/Note</th>
               <th>Status</th>
               <th>Last Checked</th>
               <th>Remarks</th>
@@ -182,6 +194,10 @@
       if (savedUrl) loadAllData();
     };
 
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
     function getApiUrl() {
       return document.getElementById("apiUrl").value.trim();
     }
@@ -190,6 +206,7 @@
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL daalein.");
       localStorage.setItem("vcourt_api_url", url);
+      setStatus("Web App URL save ho gaya.");
       loadAllData();
     }
 
@@ -205,40 +222,82 @@
       const url = getApiUrl();
       if (!url) return;
       try {
-        const res = await fetch(url + "?action=getData");
+        setStatus("Data load ho raha hai...");
+        const res = await fetch(url + "?action=getData&_t=" + Date.now());
         const data = await res.json();
         cachedData = data;
         renderTables();
+        setStatus("Data updated.");
       } catch (err) {
-        alert("Data load karne mein error aaya: " + err.message);
+        setStatus("Data load error: " + err.message);
       }
     }
 
-    async function addVehicles() {
+    async function addSingleEntry() {
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL save karein.");
-      const raw = document.getElementById("vehicleInput").value;
-      const list = raw.split(/\r?\n/).map(s => s.trim().toUpperCase()).filter(Boolean);
-      if (!list.length) return alert("Kam se kam ek Vehicle Number daalein.");
 
+      const vNo = document.getElementById("vehicleNoInput").value.trim().toUpperCase();
+      const cNo = document.getElementById("challanNoInput").value.trim().toUpperCase();
+      const note = document.getElementById("noteInput").value.trim();
+
+      if (!vNo && !cNo) {
+        return alert("Kam se kam Vehicle No ya Challan No mein se ek daalein.");
+      }
+
+      setStatus("Pending list mein add ho raha hai...");
       await fetch(url, {
         method: "POST",
         mode: "no-cors",
-        body: JSON.stringify({ action: "addVehicles", vehicles: list })
+        body: JSON.stringify({
+          action: "addEntry",
+          vehicleNo: vNo,
+          challanNo: cNo,
+          note: note
+        })
       });
-      document.getElementById("vehicleInput").value = "";
-      setTimeout(loadAllData, 1200);
+
+      document.getElementById("vehicleNoInput").value = "";
+      document.getElementById("challanNoInput").value = "";
+      document.getElementById("noteInput").value = "";
+      setTimeout(() => {
+        loadAllData();
+      }, 1300);
     }
 
-    async function deletePending(vehicleNo) {
+    async function triggerAutoCheck() {
+      const url = getApiUrl();
+      if (!url) return alert("Pehle Web App URL save karein.");
+
+      const btn = document.getElementById("startCheckBtn");
+      btn.disabled = true;
+      setStatus("Background agent ko start signal bheja ja raha hai...");
+
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          body: JSON.stringify({ action: "triggerCheck" })
+        });
+        setStatus("Trigger bhej diya gaya hai! Background agent kuch hi seconds mein browser khol kar checking shuru kar dega.");
+      } catch (err) {
+        setStatus("Trigger error: " + err.message);
+      } finally {
+        setTimeout(() => {
+          btn.disabled = false;
+        }, 3000);
+      }
+    }
+
+    async function deletePending(searchKey) {
       const url = getApiUrl();
       if (!url) return;
       await fetch(url, {
         method: "POST",
         mode: "no-cors",
-        body: JSON.stringify({ action: "deletePending", vehicleNo })
+        body: JSON.stringify({ action: "deletePending", searchValue: searchKey })
       });
-      setTimeout(loadAllData, 1000);
+      setTimeout(loadAllData, 1100);
     }
 
     function renderTables() {
@@ -248,29 +307,38 @@
       document.getElementById("allocatedCount").textContent = aList.length;
 
       const pBody = document.getElementById("pendingBody");
-      pBody.innerHTML = pList.length ? pList.map((item, idx) => `
-        <tr>
-          <td>${idx + 1}</td>
-          <td><strong>${item.vehicleNo}</strong></td>
-          <td><span class="badge">${item.status || "Pending"}</span></td>
-          <td>${item.lastChecked || "-"}</td>
-          <td>${item.remarks || ""}</td>
-          <td><button class="danger" onclick="deletePending('${item.vehicleNo}')">Remove</button></td>
-        </tr>
-      `).join("") : `<tr><td colspan="6">Koi pending vehicle nahi hai.</td></tr>`;
+      pBody.innerHTML = pList.length ? pList.map((item, idx) => {
+        const vNo = item.vehicleNo || "";
+        const cNo = item.challanNo || "";
+        const prioLabel = vNo ? `Vehicle: ${vNo}` : `Challan: ${cNo}`;
+        const delKey = vNo || cNo;
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${vNo || "-"}</strong></td>
+            <td>${cNo || "-"}</td>
+            <td><span class="badge prio">${prioLabel}</span></td>
+            <td>${item.note || ""}</td>
+            <td><span class="badge">${item.status || "Pending"}</span></td>
+            <td>${item.lastChecked || "-"}</td>
+            <td>${item.remarks || ""}</td>
+            <td><button class="danger" onclick="deletePending('${delKey}')">Remove</button></td>
+          </tr>
+        `;
+      }).join("") : `<tr><td colspan="9">Koi pending entry nahi hai.</td></tr>`;
 
       const aBody = document.getElementById("allocatedBody");
       aBody.innerHTML = aList.length ? aList.map(row => `
         <tr>
           <td><span class="badge done">${row.allocatedDate}</span></td>
-          <td><strong>${row.vehicleNo}</strong></td>
-          <td>${row.challanNo}</td>
-          <td>${row.caseNo}</td>
-          <td>${row.partyName}</td>
-          <td>${row.placeOfOffence}</td>
-          <td>${row.districtName}</td>
-          <td>${row.dateOfProceeding}</td>
-          <td>${row.fine}</td>
+          <td><strong>${row.vehicleNo || "-"}</strong></td>
+          <td>${row.challanNo || "-"}</td>
+          <td>${row.caseNo || ""}</td>
+          <td>${row.partyName || ""}</td>
+          <td>${row.placeOfOffence || ""}</td>
+          <td>${row.districtName || ""}</td>
+          <td>${row.dateOfProceeding || ""}</td>
+          <td>${row.fine || ""}</td>
         </tr>
       `).join("") : `<tr><td colspan="9">Abhi tak koi allocated record nahi aaya hai.</td></tr>`;
     }
