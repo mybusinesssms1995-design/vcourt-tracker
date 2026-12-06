@@ -154,6 +154,16 @@
       font-size: 12px;
       display: none;
     }
+    .mobile-bar {
+      margin-top: 12px;
+      padding: 12px;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .mobile-bar-title { font-weight: 700; color: var(--primary-dark); margin-bottom: 6px; }
+    .mobile-bar-note { font-size: 12px; color: #334155; margin-bottom: 8px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -178,6 +188,14 @@
           <button id="startCheckBtn" class="success" onclick="triggerAutoCheck()">Start Auto Check</button>
         </div>
         <div id="statusBar" class="status-bar">Ready.</div>
+
+        <div id="mobileQuickBar" class="mobile-bar hidden">
+          <div class="mobile-bar-title">Mobile Quick-Copy Assist (Uttar Pradesh - Traffic Department)</div>
+          <div class="mobile-bar-note">
+            Portal khulne par <strong>Uttar Pradesh (Traffic Department)</strong> select karke <strong>Proceed Now</strong> dabayein, phir niche se number copy karke paste aur Captcha bharein:
+          </div>
+          <div class="row" id="mobileCopyButtons"></div>
+        </div>
       </div>
 
       <div class="buckets">
@@ -467,7 +485,6 @@
       }
     }
 
-    // Har 8 second mein background se latest bucket counts sync karein
     setInterval(() => {
       const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
       const isTyping = activeTag === "input" || activeTag === "textarea" || activeTag === "select";
@@ -587,11 +604,50 @@
              (window.innerWidth <= 820 && ("ontouchstart" in window || navigator.maxTouchPoints > 0));
     }
 
+    function copyTextImmediate(text, label = "Number") {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (_) {}
+      setStatus(`${label} (${text}) copy ho gaya — portal box mein Paste karein.`);
+    }
+
+    function renderMobileQuickBar(item) {
+      const bar = document.getElementById("mobileQuickBar");
+      const wrap = document.getElementById("mobileCopyButtons");
+      const buttons = [];
+      if (item.challanNo) {
+        buttons.push(`<button class="mini" onclick="copyTextImmediate('${item.challanNo}', 'Challan No')">Copy Challan: ${item.challanNo}</button>`);
+      }
+      if (item.vehicleNo) {
+        buttons.push(`<button class="mini secondary" onclick="copyTextImmediate('${item.vehicleNo}', 'Vehicle No')">Copy Vehicle: ${item.vehicleNo}</button>`);
+      }
+      if (item.cnrNo) {
+        buttons.push(`<button class="mini warn" onclick="copyTextImmediate('${item.cnrNo}', 'CNR No')">Copy CNR: ${item.cnrNo}</button>`);
+      }
+      if (!buttons.length && item.searchValue) {
+        buttons.push(`<button class="mini" onclick="copyTextImmediate('${item.searchValue}', 'Search Value')">Copy: ${item.searchValue}</button>`);
+      }
+      buttons.push(`<button class="mini success" onclick="window.open('https://vcourts.gov.in/virtualcourt/', '_blank')">Open Portal</button>`);
+      wrap.innerHTML = buttons.join("");
+      bar.classList.remove("hidden");
+    }
+
     async function triggerAutoCheck() {
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL save karein.");
 
-      // Mobile par hain to laptop trigger mat bhejein — seedha mobile browser mein portal kholein
       if (isMobileDevice()) {
         const queuedItems = (state.pending || []).filter(x => x.bucket === "Queued");
         if (!queuedItems.length) {
@@ -599,20 +655,16 @@
         }
 
         const first = queuedItems[0];
-        const searchVal = (first.searchValue || first.challanNo || first.vehicleNo || first.cnrNo || "").trim().toUpperCase();
+        const primaryVal = (first.searchValue || first.challanNo || first.vehicleNo || first.cnrNo || "").trim().toUpperCase();
+        copyTextImmediate(primaryVal, "Queued Number");
+        renderMobileQuickBar(first);
 
-        try {
-          if (searchVal && navigator.clipboard) {
-            await navigator.clipboard.writeText(searchVal);
-          }
-        } catch (_) {}
-
-        setStatus(`Mobile Mode: "${searchVal}" clipboard mein copy ho gaya hai — portal khul raha hai, wahan Paste + Captcha karein.`);
+        setStatus(`Mobile Mode: "${primaryVal}" copy kiya gaya hai. UP (Traffic Department) -> Proceed Now -> Paste + Captcha karein.`);
         window.open("https://vcourts.gov.in/virtualcourt/", "_blank");
         return;
       }
 
-      // Desktop / Laptop par hain to background Python agent ko trigger bhejein
+      document.getElementById("mobileQuickBar").classList.add("hidden");
       setStatus("Background agent ko auto-check signal bheja ja raha hai...");
       await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "triggerCheck" }) });
       setStatus("Trigger sent! Laptop par browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
