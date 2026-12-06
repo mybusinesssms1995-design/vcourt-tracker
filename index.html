@@ -174,7 +174,7 @@
             <input id="apiUrl" type="url" placeholder="Google Apps Script Web App URL (.../exec)" />
           </div>
           <button onclick="saveApiUrl()">Save URL</button>
-          <button class="secondary" onclick="loadAllData()">Refresh</button>
+          <button class="secondary" onclick="loadAllData(false)">Refresh</button>
           <button id="startCheckBtn" class="success" onclick="triggerAutoCheck()">Start Auto Check</button>
         </div>
         <div id="statusBar" class="status-bar">Ready.</div>
@@ -263,7 +263,7 @@
         </div>
 
         <div class="row" id="bucketActionToolbar">
-          <button class="secondary mini" onclick="loadAllData()">Refresh</button>
+          <button class="secondary mini" onclick="loadAllData(false)">Refresh</button>
           <button id="detailStartCheckBtn" class="success mini" onclick="triggerAutoCheck()">Start Auto Check</button>
           <button id="detailRequeueAllBtn" class="warn mini hidden" onclick="requeueCurrentBucket()">Re-Queue All</button>
           <button id="detailExportCsvBtn" class="success mini hidden" onclick="exportAllocatedCSV()">Download CSV</button>
@@ -322,6 +322,7 @@
   <script>
     let state = { pending: [], allocated: [], activeBucket: null };
     let deferredPrompt = null;
+    let isSyncing = false;
 
     const BUCKET_META = {
       "Queued": {
@@ -397,7 +398,7 @@
       }
       const saved = localStorage.getItem("vcourt_api_url") || "";
       document.getElementById("apiUrl").value = saved;
-      if (saved) loadAllData();
+      if (saved) loadAllData(false);
     };
 
     function setStatus(msg) {
@@ -413,7 +414,7 @@
       if (!u) return alert("Pehle Web App URL paste karein.");
       localStorage.setItem("vcourt_api_url", u);
       setStatus("Web App URL save ho gaya.");
-      loadAllData();
+      loadAllData(false);
     }
 
     function openBucketPage(bucketName) {
@@ -444,11 +445,12 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    async function loadAllData() {
+    async function loadAllData(silent = false) {
       const url = getApiUrl();
-      if (!url) return;
+      if (!url || isSyncing) return;
+      isSyncing = true;
       try {
-        setStatus("Cloud sheet se data sync ho raha hai...");
+        if (!silent) setStatus("Cloud sheet se data sync ho raha hai...");
         const res = await fetch(url + "?action=getData&_t=" + Date.now());
         const data = await res.json();
         state.pending = data.pending || [];
@@ -457,11 +459,28 @@
         if (state.activeBucket) {
           renderBucketPage();
         }
-        setStatus("Synced.");
+        if (!silent) setStatus("Synced.");
       } catch (e) {
-        setStatus("Sync error: " + e.message);
+        if (!silent) setStatus("Sync error: " + e.message);
+      } finally {
+        isSyncing = false;
       }
     }
+
+    // Har 8 second mein background se latest bucket counts sync karein
+    setInterval(() => {
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+      const isTyping = activeTag === "input" || activeTag === "textarea" || activeTag === "select";
+      if (!isTyping && !document.hidden) {
+        loadAllData(true);
+      }
+    }, 8000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        loadAllData(true);
+      }
+    });
 
     function resizeImageForOCR(file, maxWidth = 1400) {
       return new Promise((resolve, reject) => {
@@ -560,7 +579,7 @@
       setStatus("Queued bucket mein save ho raha hai...");
       await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify(payload) });
       clearForm();
-      setTimeout(loadAllData, 1200);
+      setTimeout(() => loadAllData(false), 1200);
     }
 
     async function triggerAutoCheck() {
@@ -575,7 +594,7 @@
       const url = getApiUrl();
       if (!url) return;
       await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "requeueEntry", searchValue: key }) });
-      setTimeout(loadAllData, 1000);
+      setTimeout(() => loadAllData(false), 1000);
     }
 
     async function requeueCurrentBucket() {
@@ -588,14 +607,14 @@
           await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "requeueEntry", searchValue: key }) });
         }
       }
-      setTimeout(loadAllData, 1200);
+      setTimeout(() => loadAllData(false), 1200);
     }
 
     async function deleteItem(key) {
       const url = getApiUrl();
       if (!url) return;
       await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "deletePending", searchValue: key }) });
-      setTimeout(loadAllData, 1000);
+      setTimeout(() => loadAllData(false), 1000);
     }
 
     function renderBucketPage() {
