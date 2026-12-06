@@ -1,4 +1,4 @@
-const CACHE_NAME = "vcourt-v2";
+const CACHE_NAME = "vcourt-v4";
 const ASSETS = [
   "./",
   "./index.html",
