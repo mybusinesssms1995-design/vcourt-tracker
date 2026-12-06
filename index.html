@@ -582,12 +582,40 @@
       setTimeout(() => loadAllData(false), 1200);
     }
 
+    function isMobileDevice() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+             (window.innerWidth <= 820 && ("ontouchstart" in window || navigator.maxTouchPoints > 0));
+    }
+
     async function triggerAutoCheck() {
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL save karein.");
+
+      // Mobile par hain to laptop trigger mat bhejein — seedha mobile browser mein portal kholein
+      if (isMobileDevice()) {
+        const queuedItems = (state.pending || []).filter(x => x.bucket === "Queued");
+        if (!queuedItems.length) {
+          return alert("Queued bucket mein abhi koi entry nahi hai.");
+        }
+
+        const first = queuedItems[0];
+        const searchVal = (first.searchValue || first.challanNo || first.vehicleNo || first.cnrNo || "").trim().toUpperCase();
+
+        try {
+          if (searchVal && navigator.clipboard) {
+            await navigator.clipboard.writeText(searchVal);
+          }
+        } catch (_) {}
+
+        setStatus(`Mobile Mode: "${searchVal}" clipboard mein copy ho gaya hai — portal khul raha hai, wahan Paste + Captcha karein.`);
+        window.open("https://vcourts.gov.in/virtualcourt/", "_blank");
+        return;
+      }
+
+      // Desktop / Laptop par hain to background Python agent ko trigger bhejein
       setStatus("Background agent ko auto-check signal bheja ja raha hai...");
       await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "triggerCheck" }) });
-      setStatus("Trigger sent! Browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
+      setStatus("Trigger sent! Laptop par browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
     }
 
     async function requeueItem(key) {
