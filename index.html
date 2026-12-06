@@ -382,6 +382,15 @@
       }
     }
 
+    function updateCountsOnly() {
+      const pList = state.pending || [];
+      const aList = state.allocated || [];
+      document.getElementById("cntQueued").textContent = pList.filter(x => x.bucket === "Queued").length;
+      document.getElementById("cntNotExist").textContent = pList.filter(x => x.bucket === "Not Exist").length;
+      document.getElementById("cntNoDate").textContent = pList.filter(x => x.bucket === "Pending Allocation").length;
+      document.getElementById("cntAllocated").textContent = aList.length;
+    }
+
     window.onload = function () {
       if (isRunningStandalone()) {
         document.getElementById("installAppBtn").style.display = "none";
