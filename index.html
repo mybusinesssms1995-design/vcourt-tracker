@@ -3,71 +3,91 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Virtual Court Allocated Date Tracker</title>
+  <title>VCourt Smart Challan Command Center</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
-      --bg: #f4f6f9;
+      --bg: #f1f5f9;
       --card: #ffffff;
-      --primary: #1a56db;
-      --primary-dark: #1e429f;
-      --success: #0e9f6e;
-      --warning: #d97706;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e7eb;
+      --primary: #0f4c81;
+      --primary-dark: #093256;
+      --accent: #0284c7;
+      --success: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
     }
-    *, *::before, *::after { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
     header {
-      background: var(--primary);
+      background: linear-gradient(135deg, var(--primary), var(--accent));
       color: #fff;
-      padding: 16px;
+      padding: 16px 20px;
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(15, 76, 129, 0.2);
     }
-    header h1 { margin: 0; font-size: 18px; }
-    header p { margin: 4px 0 0; font-size: 12px; opacity: 0.9; }
-    .container { max-width: 1150px; margin: 16px auto; padding: 0 12px; }
+    header h1 { margin: 0; font-size: 19px; font-weight: 700; }
+    header p { margin: 4px 0 0; font-size: 12px; opacity: 0.92; }
+    .container { max-width: 1240px; margin: 16px auto; padding: 0 14px 40px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
+      border-radius: 12px;
+      padding: 16px;
       margin-bottom: 14px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    input, textarea, button {
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    input, select, button {
       font-size: 14px;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       padding: 10px 12px;
     }
-    input, textarea { flex: 1; min-width: 180px; background: #fff; }
+    input, select { background: #fff; color: var(--text); width: 100%; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
     button {
       background: var(--primary);
       color: #fff;
       border: none;
       cursor: pointer;
       font-weight: 600;
+      transition: 0.15s ease;
     }
     button:hover { background: var(--primary-dark); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.secondary { background: #4b5563; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.success { background: var(--success); }
-    button.warn { background: var(--warning); }
-    button.danger { background: #dc2626; padding: 6px 10px; font-size: 12px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .tab-btn {
-      flex: 1;
-      background: #e5e7eb;
-      color: #1f2937;
-      padding: 10px;
-      border-radius: 8px;
-      font-weight: 600;
+    button.secondary { background: #475569; }
+    button.warn { background: var(--warn); }
+    button.scan-btn { background: #7c3aed; }
+    button.danger { background: var(--danger); padding: 6px 10px; font-size: 12px; }
+    button.mini { padding: 6px 10px; font-size: 12px; }
+
+    .buckets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
     }
-    .tab-btn.active { background: var(--primary); color: #fff; }
+    @media (max-width: 780px) { .buckets { grid-template-columns: repeat(2, 1fr); } }
+    .bucket-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .bucket-card.active { border-color: var(--primary); background: #f0f9ff; }
+    .b-num { font-size: 24px; font-weight: 800; color: var(--primary); }
+    .b-title { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .b-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td {
@@ -76,93 +96,136 @@
       text-align: left;
       white-space: nowrap;
     }
-    th { background: #f9fafb; font-weight: 700; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; }
     .badge {
       display: inline-block;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
+      font-weight: 600;
       background: #fef3c7;
       color: #92400e;
     }
+    .badge.info { background: #e0f2fe; color: #0369a1; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
     .badge.done { background: #d1fae5; color: #065f46; }
-    .badge.prio { background: #dbeafe; color: #1e40af; }
+    .status-bar { font-size: 13px; color: var(--muted); margin-top: 10px; font-weight: 500; }
+    .ocr-box {
+      margin-top: 10px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 9px;
+      font-size: 12px;
+      display: none;
+    }
     .hidden { display: none; }
-    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
-    .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .stat-num { font-size: 22px; font-weight: 700; color: var(--primary); }
-    .stat-lbl { font-size: 12px; color: var(--muted); }
-    .status-msg { margin-top: 8px; font-size: 13px; color: var(--muted); }
   </style>
 </head>
 <body>
   <header>
-    <h1>Virtual Court Allocated Date Tracker</h1>
-    <p>Vehicle & Challan Queue + Auto-Sorted Allocated Challans</p>
+    <h1>VCourt Smart Challan Command Center</h1>
+    <p>Camera Scan Auto-Fill • 4 Smart Buckets • Priority Portal Search • Captcha-Only Human Action</p>
   </header>
 
   <div class="container">
     <div class="card">
       <div class="row">
-        <input id="apiUrl" type="url" placeholder="Google Apps Script Web App URL paste karein..." />
+        <div style="flex: 2; min-width: 240px;">
+          <input id="apiUrl" type="url" placeholder="Google Apps Script Web App URL (.../exec)" />
+        </div>
         <button onclick="saveApiUrl()">Save URL</button>
         <button class="secondary" onclick="loadAllData()">Refresh</button>
         <button id="startCheckBtn" class="success" onclick="triggerAutoCheck()">Start Auto Check</button>
       </div>
-      <div id="statusMsg" class="status-msg">Ready.</div>
+      <div id="statusBar" class="status-bar">Ready.</div>
     </div>
 
-    <div class="stats">
-      <div class="stat-box">
-        <div class="stat-num" id="pendingCount">0</div>
-        <div class="stat-lbl">Pending Entries</div>
+    <div class="buckets">
+      <div id="bCardQueued" class="bucket-card active" onclick="selectBucket('Queued')">
+        <div class="b-num" id="cntQueued">0</div>
+        <div class="b-title">1. Queued / Ready</div>
+        <div class="b-sub">Nayi entries jo check hongi</div>
       </div>
-      <div class="stat-box">
-        <div class="stat-num" id="allocatedCount">0</div>
-        <div class="stat-lbl">Allocated Date Received</div>
+      <div id="bCardNotExist" class="bucket-card" onclick="selectBucket('Not Exist')">
+        <div class="b-num" id="cntNotExist" style="color: var(--danger);">0</div>
+        <div class="b-title">2. Not Exist</div>
+        <div class="b-sub">Portal par record nahi mila</div>
+      </div>
+      <div id="bCardNoDate" class="bucket-card" onclick="selectBucket('Pending Allocation')">
+        <div class="b-num" id="cntNoDate" style="color: var(--warn);">0</div>
+        <div class="b-title">3. Pending Allocation</div>
+        <div class="b-sub">Record mila, date baaki hai</div>
+      </div>
+      <div id="bCardAllocated" class="bucket-card" onclick="selectBucket('Allocated')">
+        <div class="b-num" id="cntAllocated" style="color: var(--success);">0</div>
+        <div class="b-title">4. Allocated (Sorted)</div>
+        <div class="b-sub">Allocated date aa chuki hai</div>
       </div>
     </div>
 
     <div class="card">
-      <h3>Nayi Entry Add Karein (Vehicle No ya Challan No — Jo Pehle Mile Usse Search Hoga)</h3>
-      <div class="row">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <h3 style="margin: 0;">Smart Challan Entry (Camera Scan + Auto-Fill)</h3>
+        <div>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleScanFile(event)" />
+          <button class="scan-btn" onclick="document.getElementById('cameraInput').click()">Scan Challan Photo / Camera</button>
+        </div>
+      </div>
+
+      <div id="ocrBox" class="ocr-box">
+        <strong>Scanned Preview:</strong> <span id="ocrSummary">Processing...</span>
+      </div>
+
+      <div class="grid-2" style="margin-top: 10px;">
+        <input id="challanNoInput" type="text" placeholder="Challan No (e.g. UP3499...)" />
         <input id="vehicleNoInput" type="text" placeholder="Vehicle No (e.g. UP27AV0071)" />
-        <input id="challanNoInput" type="text" placeholder="Challan No (optional if Vehicle No given)" />
-        <input id="noteInput" type="text" placeholder="Owner / Note (optional)" />
-        <button onclick="addSingleEntry()">Add to Pending</button>
+        <input id="cnrNoInput" type="text" placeholder="CNR No (optional)" />
+        <input id="partyNameInput" type="text" placeholder="Party / Owner Name (optional)" />
+        <input id="offenceInput" type="text" placeholder="Offence / Place / Fine Note (optional)" />
+        <select id="searchModeSelect">
+          <option value="auto">Smart Priority (Challan / Vehicle Auto)</option>
+          <option value="challan">Force Search by Challan No</option>
+          <option value="vehicle">Force Search by Vehicle No</option>
+          <option value="cnr">Force Search by CNR No</option>
+        </select>
+      </div>
+
+      <div class="row" style="margin-top: 12px; justify-content: flex-end;">
+        <button class="secondary" onclick="clearForm()">Clear</button>
+        <button onclick="addEntryToQueue()">Save to Queued</button>
       </div>
     </div>
 
-    <div class="tabs">
-      <button id="tabPending" class="tab-btn active" onclick="switchTab('pending')">Pending List</button>
-      <button id="tabAllocated" class="tab-btn" onclick="switchTab('allocated')">Allocated List (Sorted)</button>
-    </div>
-
-    <div id="sectionPending" class="card">
+    <div id="pendingSection" class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <strong id="bucketHeading">Bucket: 1. Queued / Ready</strong>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>#</th>
-              <th>Vehicle No</th>
               <th>Challan No</th>
-              <th>Search Priority</th>
-              <th>Owner/Note</th>
+              <th>Vehicle No</th>
+              <th>CNR No</th>
+              <th>Search With</th>
+              <th>Party / Offence</th>
               <th>Status</th>
               <th>Last Checked</th>
               <th>Remarks</th>
-              <th>Action</th>
+              <th>Actions</th>
             </tr>
           </thead>
-          <tbody id="pendingBody"></tbody>
+          <tbody id="pendingTableBody"></tbody>
         </table>
       </div>
     </div>
 
-    <div id="sectionAllocated" class="card hidden">
-      <div class="row" style="margin-bottom: 10px; justify-content: space-between;">
-        <strong>Allocated Date Ke Hisaab Se Sorted List</strong>
-        <button class="success" onclick="exportAllocatedCSV()">Download CSV / Excel</button>
+    <div id="allocatedSection" class="card hidden">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <strong>Bucket 4: Allocated Challans (Date Sorted)</strong>
+        <button class="success" onclick="exportAllocatedCSV()">Download CSV</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -172,6 +235,7 @@
               <th>Vehicle No</th>
               <th>Challan No</th>
               <th>Case No</th>
+              <th>CNR</th>
               <th>Party Name</th>
               <th>Place of Offence</th>
               <th>District</th>
@@ -179,23 +243,23 @@
               <th>Fine</th>
             </tr>
           </thead>
-          <tbody id="allocatedBody"></tbody>
+          <tbody id="allocatedTableBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
   <script>
-    let cachedData = { pending: [], allocated: [] };
+    let state = { pending: [], allocated: [], activeBucket: "Queued" };
 
     window.onload = function () {
-      const savedUrl = localStorage.getItem("vcourt_api_url") || "";
-      document.getElementById("apiUrl").value = savedUrl;
-      if (savedUrl) loadAllData();
+      const saved = localStorage.getItem("vcourt_api_url") || "";
+      document.getElementById("apiUrl").value = saved;
+      if (saved) loadAllData();
     };
 
     function setStatus(msg) {
-      document.getElementById("statusMsg").textContent = msg;
+      document.getElementById("statusBar").textContent = msg;
     }
 
     function getApiUrl() {
@@ -203,155 +267,219 @@
     }
 
     function saveApiUrl() {
-      const url = getApiUrl();
-      if (!url) return alert("Pehle Web App URL daalein.");
-      localStorage.setItem("vcourt_api_url", url);
+      const u = getApiUrl();
+      if (!u) return alert("Pehle Web App URL paste karein.");
+      localStorage.setItem("vcourt_api_url", u);
       setStatus("Web App URL save ho gaya.");
       loadAllData();
     }
 
-    function switchTab(tab) {
-      const isPending = tab === "pending";
-      document.getElementById("tabPending").classList.toggle("active", isPending);
-      document.getElementById("tabAllocated").classList.toggle("active", !isPending);
-      document.getElementById("sectionPending").classList.toggle("hidden", !isPending);
-      document.getElementById("sectionAllocated").classList.toggle("hidden", isPending);
+    function selectBucket(bucketName) {
+      state.activeBucket = bucketName;
+      const map = {
+        "Queued": "bCardQueued",
+        "Not Exist": "bCardNotExist",
+        "Pending Allocation": "bCardNoDate",
+        "Allocated": "bCardAllocated"
+      };
+      Object.values(map).forEach(id => document.getElementById(id).classList.remove("active"));
+      document.getElementById(map[bucketName]).classList.add("active");
+
+      const isAlloc = bucketName === "Allocated";
+      document.getElementById("pendingSection").classList.toggle("hidden", isAlloc);
+      document.getElementById("allocatedSection").classList.toggle("hidden", !isAlloc);
+      document.getElementById("bucketHeading").textContent = "Bucket: " + bucketName;
+      renderAll();
     }
 
     async function loadAllData() {
       const url = getApiUrl();
       if (!url) return;
       try {
-        setStatus("Data load ho raha hai...");
+        setStatus("Cloud sheet se data sync ho raha hai...");
         const res = await fetch(url + "?action=getData&_t=" + Date.now());
         const data = await res.json();
-        cachedData = data;
-        renderTables();
-        setStatus("Data updated.");
-      } catch (err) {
-        setStatus("Data load error: " + err.message);
+        state.pending = data.pending || [];
+        state.allocated = data.allocated || [];
+        renderAll();
+        setStatus("Synced.");
+      } catch (e) {
+        setStatus("Sync error: " + e.message);
       }
     }
 
-    async function addSingleEntry() {
+    function parseChallanText(rawText) {
+      const clean = (rawText || "").replace(/\s+/g, " ").trim();
+      const upper = clean.toUpperCase();
+
+      // Challan No pattern (e.g. UP349974260914122249 or long alphanumeric ID)
+      const chMatch = upper.match(/\b([A-Z]{2}\d{12,22})\b/);
+      // Indian Vehicle No pattern (e.g. UP27AV0071 or DL01AB1234)
+      const vehMatch = upper.match(/\b([A-Z]{2}\d{1,2}[A-Z]{1,3}\d{3,4})\b/);
+      // CNR pattern (16 chars starting with state code)
+      const cnrMatch = upper.match(/\b([A-Z]{4}\d{2}\d{7}\d{3})\b/);
+      // Fine amount
+      const fineMatch = clean.match(/(?:fine|amount|rs\.?|₹)\s*[:\-]?\s*([0-9,]{2,7})/i);
+
+      return {
+        challanNo: chMatch ? chMatch[1] : "",
+        vehicleNo: vehMatch ? vehMatch[1] : "",
+        cnrNo: cnrMatch ? cnrMatch[1] : "",
+        offenceDetails: fineMatch ? `Fine ~ ${fineMatch[1]}` : clean.slice(0, 90)
+      };
+    }
+
+    async function handleScanFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const ocrBox = document.getElementById("ocrBox");
+      const ocrSummary = document.getElementById("ocrSummary");
+      ocrBox.style.display = "block";
+      ocrSummary.textContent = "Photo/Challan scan ho raha hai, kripya 3-5 second rukein...";
+
+      try {
+        const result = await Tesseract.recognize(file, "eng");
+        const parsed = parseChallanText(result.data.text || "");
+
+        if (parsed.challanNo) document.getElementById("challanNoInput").value = parsed.challanNo;
+        if (parsed.vehicleNo) document.getElementById("vehicleNoInput").value = parsed.vehicleNo;
+        if (parsed.cnrNo) document.getElementById("cnrNoInput").value = parsed.cnrNo;
+        if (parsed.offenceDetails) document.getElementById("offenceInput").value = parsed.offenceDetails;
+
+        ocrSummary.textContent =
+          `Challan: ${parsed.challanNo || "-"} | Vehicle: ${parsed.vehicleNo || "-"} | CNR: ${parsed.cnrNo || "-"}`;
+        setStatus("Scan complete! Fields auto-fill ho chuke hain — confirm karke Save to Queued dabayein.");
+      } catch (err) {
+        ocrSummary.textContent = "Scan mein dikkat aayi: " + err.message;
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    function clearForm() {
+      ["challanNoInput", "vehicleNoInput", "cnrNoInput", "partyNameInput", "offenceInput"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("searchModeSelect").value = "auto";
+    }
+
+    async function addEntryToQueue() {
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL save karein.");
 
-      const vNo = document.getElementById("vehicleNoInput").value.trim().toUpperCase();
-      const cNo = document.getElementById("challanNoInput").value.trim().toUpperCase();
-      const note = document.getElementById("noteInput").value.trim();
+      const payload = {
+        action: "addEntry",
+        challanNo: document.getElementById("challanNoInput").value.trim().toUpperCase(),
+        vehicleNo: document.getElementById("vehicleNoInput").value.trim().toUpperCase(),
+        cnrNo: document.getElementById("cnrNoInput").value.trim().toUpperCase(),
+        partyName: document.getElementById("partyNameInput").value.trim(),
+        offenceDetails: document.getElementById("offenceInput").value.trim(),
+        preferredSearch: document.getElementById("searchModeSelect").value
+      };
 
-      if (!vNo && !cNo) {
-        return alert("Kam se kam Vehicle No ya Challan No mein se ek daalein.");
+      if (!payload.challanNo && !payload.vehicleNo && !payload.cnrNo) {
+        return alert("Kam se kam Challan No, Vehicle No ya CNR No daalein.");
       }
 
-      setStatus("Pending list mein add ho raha hai...");
-      await fetch(url, {
-        method: "POST",
-        mode: "no-cors",
-        body: JSON.stringify({
-          action: "addEntry",
-          vehicleNo: vNo,
-          challanNo: cNo,
-          note: note
-        })
-      });
-
-      document.getElementById("vehicleNoInput").value = "";
-      document.getElementById("challanNoInput").value = "";
-      document.getElementById("noteInput").value = "";
-      setTimeout(() => {
-        loadAllData();
-      }, 1300);
+      setStatus("Queued bucket mein save ho raha hai...");
+      await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify(payload) });
+      clearForm();
+      setTimeout(loadAllData, 1200);
     }
 
     async function triggerAutoCheck() {
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL save karein.");
-
       const btn = document.getElementById("startCheckBtn");
       btn.disabled = true;
-      setStatus("Background agent ko start signal bheja ja raha hai...");
-
+      setStatus("Background agent ko auto-check signal bheja ja raha hai...");
       try {
-        await fetch(url, {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify({ action: "triggerCheck" })
-        });
-        setStatus("Trigger bhej diya gaya hai! Background agent kuch hi seconds mein browser khol kar checking shuru kar dega.");
-      } catch (err) {
-        setStatus("Trigger error: " + err.message);
+        await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "triggerCheck" }) });
+        setStatus("Trigger sent! Browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
       } finally {
-        setTimeout(() => {
-          btn.disabled = false;
-        }, 3000);
+        setTimeout(() => { btn.disabled = false; }, 3000);
       }
     }
 
-    async function deletePending(searchKey) {
+    async function requeueItem(key) {
       const url = getApiUrl();
       if (!url) return;
-      await fetch(url, {
-        method: "POST",
-        mode: "no-cors",
-        body: JSON.stringify({ action: "deletePending", searchValue: searchKey })
-      });
-      setTimeout(loadAllData, 1100);
+      await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "requeueEntry", searchValue: key }) });
+      setTimeout(loadAllData, 1000);
     }
 
-    function renderTables() {
-      const pList = cachedData.pending || [];
-      const aList = cachedData.allocated || [];
-      document.getElementById("pendingCount").textContent = pList.length;
-      document.getElementById("allocatedCount").textContent = aList.length;
+    async function deleteItem(key) {
+      const url = getApiUrl();
+      if (!url) return;
+      await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "deletePending", searchValue: key }) });
+      setTimeout(loadAllData, 1000);
+    }
 
-      const pBody = document.getElementById("pendingBody");
-      pBody.innerHTML = pList.length ? pList.map((item, idx) => {
-        const vNo = item.vehicleNo || "";
-        const cNo = item.challanNo || "";
-        const prioLabel = vNo ? `Vehicle: ${vNo}` : `Challan: ${cNo}`;
-        const delKey = vNo || cNo;
+    function renderAll() {
+      const pList = state.pending || [];
+      const aList = state.allocated || [];
+
+      const qCount = pList.filter(x => x.bucket === "Queued").length;
+      const neCount = pList.filter(x => x.bucket === "Not Exist").length;
+      const ndCount = pList.filter(x => x.bucket === "Pending Allocation").length;
+      const alCount = aList.length;
+
+      document.getElementById("cntQueued").textContent = qCount;
+      document.getElementById("cntNotExist").textContent = neCount;
+      document.getElementById("cntNoDate").textContent = ndCount;
+      document.getElementById("cntAllocated").textContent = alCount;
+
+      const filtered = pList.filter(x => x.bucket === state.activeBucket);
+      const tbody = document.getElementById("pendingTableBody");
+      tbody.innerHTML = filtered.length ? filtered.map((item, idx) => {
+        const key = item.challanNo || item.vehicleNo || item.cnrNo;
+        const badgeClass = item.bucket === "Not Exist" ? "err" : (item.bucket === "Pending Allocation" ? "" : "info");
         return `
           <tr>
             <td>${idx + 1}</td>
-            <td><strong>${vNo || "-"}</strong></td>
-            <td>${cNo || "-"}</td>
-            <td><span class="badge prio">${prioLabel}</span></td>
-            <td>${item.note || ""}</td>
-            <td><span class="badge">${item.status || "Pending"}</span></td>
+            <td><strong>${item.challanNo || "-"}</strong></td>
+            <td><strong>${item.vehicleNo || "-"}</strong></td>
+            <td>${item.cnrNo || "-"}</td>
+            <td><span class="badge info">${item.searchType}: ${item.searchValue}</span></td>
+            <td>${[item.partyName, item.offenceDetails].filter(Boolean).join(" • ") || "-"}</td>
+            <td><span class="badge ${badgeClass}">${item.status || item.bucket}</span></td>
             <td>${item.lastChecked || "-"}</td>
             <td>${item.remarks || ""}</td>
-            <td><button class="danger" onclick="deletePending('${delKey}')">Remove</button></td>
+            <td>
+              ${item.bucket !== "Queued" ? `<button class="mini warn" onclick="requeueItem('${key}')">Re-Queue</button>` : ""}
+              <button class="danger" onclick="deleteItem('${key}')">Remove</button>
+            </td>
           </tr>
         `;
-      }).join("") : `<tr><td colspan="9">Koi pending entry nahi hai.</td></tr>`;
+      }).join("") : `<tr><td colspan="10">Is bucket mein koi record nahi hai.</td></tr>`;
 
-      const aBody = document.getElementById("allocatedBody");
-      aBody.innerHTML = aList.length ? aList.map(row => `
+      const abody = document.getElementById("allocatedTableBody");
+      abody.innerHTML = aList.length ? aList.map(r => `
         <tr>
-          <td><span class="badge done">${row.allocatedDate}</span></td>
-          <td><strong>${row.vehicleNo || "-"}</strong></td>
-          <td>${row.challanNo || "-"}</td>
-          <td>${row.caseNo || ""}</td>
-          <td>${row.partyName || ""}</td>
-          <td>${row.placeOfOffence || ""}</td>
-          <td>${row.districtName || ""}</td>
-          <td>${row.dateOfProceeding || ""}</td>
-          <td>${row.fine || ""}</td>
+          <td><span class="badge done">${r.allocatedDate}</span></td>
+          <td><strong>${r.vehicleNo || "-"}</strong></td>
+          <td>${r.challanNo || "-"}</td>
+          <td>${r.caseNo || ""}</td>
+          <td>${r.cnr || ""}</td>
+          <td>${r.partyName || ""}</td>
+          <td>${r.placeOfOffence || ""}</td>
+          <td>${r.districtName || ""}</td>
+          <td>${r.dateOfProceeding || ""}</td>
+          <td>${r.fine || ""}</td>
         </tr>
-      `).join("") : `<tr><td colspan="9">Abhi tak koi allocated record nahi aaya hai.</td></tr>`;
+      `).join("") : `<tr><td colspan="10">Abhi koi allocated challan nahi hai.</td></tr>`;
     }
 
     function exportAllocatedCSV() {
-      const rows = cachedData.allocated || [];
-      if (!rows.length) return alert("Export karne ke liye koi allocated record nahi hai.");
+      const rows = state.allocated || [];
+      if (!rows.length) return alert("Export karne ke liye koi record nahi hai.");
       const headers = [
         "Allocated Date", "Vehicle No", "Challan No", "Case No", "CNR",
         "Party Name", "Place of Offence", "District Name", "Received Date",
         "Verified Date", "Date of Proceeding", "Fine"
       ];
-      const csvLines = [
+      const lines = [
         headers.join(","),
         ...rows.map(r => [
           r.allocatedDate, r.vehicleNo, r.challanNo, r.caseNo, r.cnr,
@@ -359,11 +487,11 @@
           r.verifiedDate, r.dateOfProceeding, r.fine
         ].map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(","))
       ];
-      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "Allocated_Challans_Sorted.csv";
-      link.click();
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "VCourt_Allocated_Sorted.csv";
+      a.click();
     }
   </script>
 </body>
