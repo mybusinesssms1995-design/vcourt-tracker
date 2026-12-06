@@ -25,7 +25,7 @@
     header {
       background: linear-gradient(135deg, var(--primary), var(--accent));
       color: #fff;
-      padding: 16px 20px;
+      padding: 15px 18px;
       position: sticky;
       top: 0;
       z-index: 20;
@@ -36,8 +36,8 @@
       flex-wrap: wrap;
       gap: 10px;
     }
-    header h1 { margin: 0; font-size: 19px; font-weight: 700; }
-    header p { margin: 4px 0 0; font-size: 12px; opacity: 0.92; }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    header p { margin: 3px 0 0; font-size: 12px; opacity: 0.92; }
     .container { max-width: 1240px; margin: 16px auto; padding: 0 14px 40px; }
     .card {
       background: var(--card);
@@ -71,6 +71,7 @@
     button.secondary { background: #475569; }
     button.warn { background: var(--warn); }
     button.scan-btn { background: #7c3aed; }
+    button.back-btn { background: #1e293b; }
     button.install-btn {
       background: #0284c7;
       border: 1px solid rgba(255,255,255,0.45);
@@ -79,30 +80,47 @@
     button.danger { background: var(--danger); padding: 6px 10px; font-size: 12px; }
     button.mini { padding: 6px 10px; font-size: 12px; }
 
-    /* Installed standalone app mode mein install button kabhi nahi dikhega */
     @media (display-mode: standalone) {
       #installAppBtn { display: none !important; }
     }
 
     .buckets {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
       margin-bottom: 14px;
     }
-    @media (max-width: 780px) { .buckets { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 780px) { .buckets { grid-template-columns: repeat(4, 1fr); } }
     .bucket-card {
       background: var(--card);
       border: 2px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+      border-radius: 14px;
+      padding: 18px 16px;
       cursor: pointer;
-      transition: 0.15s ease;
+      transition: 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 122px;
     }
-    .bucket-card.active { border-color: var(--primary); background: #f0f9ff; }
-    .b-num { font-size: 24px; font-weight: 800; color: var(--primary); }
-    .b-title { font-size: 13px; font-weight: 700; margin-top: 2px; }
-    .b-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .bucket-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .b-num { font-size: 28px; font-weight: 800; color: var(--primary); }
+    .b-title { font-size: 14px; font-weight: 700; margin-top: 4px; }
+    .b-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .b-open { font-size: 12px; font-weight: 700; color: var(--accent); margin-top: 10px; }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .detail-title-group h2 { margin: 0; font-size: 19px; }
+    .detail-title-group p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
 
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -135,7 +153,7 @@
       font-size: 12px;
       display: none;
     }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -148,79 +166,119 @@
   </header>
 
   <div class="container">
-    <div class="card">
-      <div class="row">
-        <div style="flex: 2; min-width: 240px;">
-          <input id="apiUrl" type="url" placeholder="Google Apps Script Web App URL (.../exec)" />
+    <!-- HOME / DASHBOARD VIEW -->
+    <div id="homeView">
+      <div class="card">
+        <div class="row">
+          <div style="flex: 2; min-width: 240px;">
+            <input id="apiUrl" type="url" placeholder="Google Apps Script Web App URL (.../exec)" />
+          </div>
+          <button onclick="saveApiUrl()">Save URL</button>
+          <button class="secondary" onclick="loadAllData()">Refresh</button>
+          <button id="startCheckBtn" class="success" onclick="triggerAutoCheck()">Start Auto Check</button>
         </div>
-        <button onclick="saveApiUrl()">Save URL</button>
-        <button class="secondary" onclick="loadAllData()">Refresh</button>
-        <button id="startCheckBtn" class="success" onclick="triggerAutoCheck()">Start Auto Check</button>
+        <div id="statusBar" class="status-bar">Ready.</div>
       </div>
-      <div id="statusBar" class="status-bar">Ready.</div>
-    </div>
 
-    <div class="buckets">
-      <div id="bCardQueued" class="bucket-card active" onclick="selectBucket('Queued')">
-        <div class="b-num" id="cntQueued">0</div>
-        <div class="b-title">1. Queued / Ready</div>
-        <div class="b-sub">Nayi entries jo check hongi</div>
-      </div>
-      <div id="bCardNotExist" class="bucket-card" onclick="selectBucket('Not Exist')">
-        <div class="b-num" id="cntNotExist" style="color: var(--danger);">0</div>
-        <div class="b-title">2. Not Exist</div>
-        <div class="b-sub">Portal par record nahi mila</div>
-      </div>
-      <div id="bCardNoDate" class="bucket-card" onclick="selectBucket('Pending Allocation')">
-        <div class="b-num" id="cntNoDate" style="color: var(--warn);">0</div>
-        <div class="b-title">3. Pending Allocation</div>
-        <div class="b-sub">Record mila, date baaki hai</div>
-      </div>
-      <div id="bCardAllocated" class="bucket-card" onclick="selectBucket('Allocated')">
-        <div class="b-num" id="cntAllocated" style="color: var(--success);">0</div>
-        <div class="b-title">4. Allocated (Sorted)</div>
-        <div class="b-sub">Allocated date aa chuki hai</div>
-      </div>
-    </div>
+      <div class="buckets">
+        <div class="bucket-card" onclick="openBucketPage('Queued')">
+          <div>
+            <div class="b-num" id="cntQueued">0</div>
+            <div class="b-title">1. Queued / Ready</div>
+            <div class="b-sub">Nayi entries jo auto-check hongi</div>
+          </div>
+          <div class="b-open">Open Bucket Page →</div>
+        </div>
 
-    <div class="card">
-      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-        <h3 style="margin: 0;">Smart Challan Entry (Camera Scan + Auto-Fill)</h3>
-        <div>
-          <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleScanFile(event)" />
-          <button class="scan-btn" onclick="document.getElementById('cameraInput').click()">Scan Challan Photo / Camera</button>
+        <div class="bucket-card" onclick="openBucketPage('Not Exist')">
+          <div>
+            <div class="b-num" id="cntNotExist" style="color: var(--danger);">0</div>
+            <div class="b-title">2. Not Exist</div>
+            <div class="b-sub">Portal par record nahi mila</div>
+          </div>
+          <div class="b-open" style="color: var(--danger);">Open Bucket Page →</div>
+        </div>
+
+        <div class="bucket-card" onclick="openBucketPage('Pending Allocation')">
+          <div>
+            <div class="b-num" id="cntNoDate" style="color: var(--warn);">0</div>
+            <div class="b-title">3. Pending Allocation</div>
+            <div class="b-sub">Record mila, date baaki hai</div>
+          </div>
+          <div class="b-open" style="color: var(--warn);">Open Bucket Page →</div>
+        </div>
+
+        <div class="bucket-card" onclick="openBucketPage('Allocated')">
+          <div>
+            <div class="b-num" id="cntAllocated" style="color: var(--success);">0</div>
+            <div class="b-title">4. Allocated (Sorted)</div>
+            <div class="b-sub">Allocated date aa chuki hai</div>
+          </div>
+          <div class="b-open" style="color: var(--success);">Open Bucket Page →</div>
         </div>
       </div>
 
-      <div id="ocrBox" class="ocr-box">
-        <strong>Scanned Preview:</strong> <span id="ocrSummary">Processing...</span>
-      </div>
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <h3 style="margin: 0;">Smart Challan Entry (Camera Scan + Auto-Fill)</h3>
+          <div>
+            <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleScanFile(event)" />
+            <button class="scan-btn" onclick="document.getElementById('cameraInput').click()">Scan Challan Photo / Camera</button>
+          </div>
+        </div>
 
-      <div class="grid-2" style="margin-top: 10px;">
-        <input id="challanNoInput" type="text" placeholder="Challan No (e.g. UP3499...)" />
-        <input id="vehicleNoInput" type="text" placeholder="Vehicle No (e.g. UP27AV0071)" />
-        <input id="cnrNoInput" type="text" placeholder="CNR No (optional)" />
-        <input id="partyNameInput" type="text" placeholder="Party / Owner Name (optional)" />
-        <input id="offenceInput" type="text" placeholder="Offence / Place / Fine Note (optional)" />
-        <select id="searchModeSelect">
-          <option value="auto">Smart Priority (Challan / Vehicle Auto)</option>
-          <option value="challan">Force Search by Challan No</option>
-          <option value="vehicle">Force Search by Vehicle No</option>
-          <option value="cnr">Force Search by CNR No</option>
-        </select>
-      </div>
+        <div id="ocrBox" class="ocr-box">
+          <strong>Scanned Preview:</strong> <span id="ocrSummary">Processing...</span>
+        </div>
 
-      <div class="row" style="margin-top: 12px; justify-content: flex-end;">
-        <button class="secondary" onclick="clearForm()">Clear</button>
-        <button onclick="addEntryToQueue()">Save to Queued</button>
+        <div class="grid-2" style="margin-top: 10px;">
+          <input id="challanNoInput" type="text" placeholder="Challan No (e.g. UP3499...)" />
+          <input id="vehicleNoInput" type="text" placeholder="Vehicle No (e.g. UP27AV0071)" />
+          <input id="cnrNoInput" type="text" placeholder="CNR No (optional)" />
+          <input id="partyNameInput" type="text" placeholder="Party / Owner Name (optional)" />
+          <input id="offenceInput" type="text" placeholder="Offence / Place / Fine Note (optional)" />
+          <select id="searchModeSelect">
+            <option value="auto">Smart Priority (Challan / Vehicle Auto)</option>
+            <option value="challan">Force Search by Challan No</option>
+            <option value="vehicle">Force Search by Vehicle No</option>
+            <option value="cnr">Force Search by CNR No</option>
+          </select>
+        </div>
+
+        <div class="row" style="margin-top: 12px; justify-content: flex-end;">
+          <button class="secondary" onclick="clearForm()">Clear</button>
+          <button onclick="addEntryToQueue()">Save to Queued</button>
+        </div>
       </div>
     </div>
 
-    <div id="pendingSection" class="card">
-      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-        <strong id="bucketHeading">Bucket: 1. Queued / Ready</strong>
+    <!-- DEDICATED BUCKET DETAIL PAGE VIEW -->
+    <div id="bucketDetailView" class="card hidden">
+      <div class="detail-header">
+        <div class="row">
+          <button class="back-btn" onclick="goBackToHome()">← Back</button>
+          <div class="detail-title-group">
+            <h2 id="detailPageTitle">Bucket Page</h2>
+            <p id="detailPageDesc">Bucket details & actions</p>
+          </div>
+        </div>
+
+        <div class="row" id="bucketActionToolbar">
+          <button class="secondary mini" onclick="loadAllData()">Refresh</button>
+          <button id="detailStartCheckBtn" class="success mini" onclick="triggerAutoCheck()">Start Auto Check</button>
+          <button id="detailRequeueAllBtn" class="warn mini hidden" onclick="requeueCurrentBucket()">Re-Queue All</button>
+          <button id="detailExportCsvBtn" class="success mini hidden" onclick="exportAllocatedCSV()">Download CSV</button>
+        </div>
       </div>
-      <div class="table-wrap">
+
+      <div class="row" style="margin-bottom: 12px;">
+        <div style="flex: 1; min-width: 220px;">
+          <input id="bucketFilterInput" type="text" placeholder="Is bucket mein Challan / Vehicle / CNR / Party search karein..." oninput="renderBucketPage()" />
+        </div>
+        <span id="detailCountBadge" class="badge info">0 Records</span>
+      </div>
+
+      <div id="pendingBucketTableWrap" class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -239,14 +297,8 @@
           <tbody id="pendingTableBody"></tbody>
         </table>
       </div>
-    </div>
 
-    <div id="allocatedSection" class="card hidden">
-      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-        <strong>Bucket 4: Allocated Challans (Date Sorted)</strong>
-        <button class="success" onclick="exportAllocatedCSV()">Download CSV</button>
-      </div>
-      <div class="table-wrap">
+      <div id="allocatedBucketTableWrap" class="table-wrap hidden">
         <table>
           <thead>
             <tr>
@@ -269,8 +321,35 @@
   </div>
 
   <script>
-    let state = { pending: [], allocated: [], activeBucket: "Queued" };
+    let state = { pending: [], allocated: [], activeBucket: null };
     let deferredPrompt = null;
+
+    const BUCKET_META = {
+      "Queued": {
+        title: "Bucket 1: Queued / Ready",
+        desc: "Nayi entries jo next auto-check mein portal par check hongi.",
+        showRequeueAll: false,
+        showCsv: false
+      },
+      "Not Exist": {
+        title: "Bucket 2: Not Exist",
+        desc: "Jin numbers par portal mein 'This number does not exist' aaya. Zaroorat ho to Re-Queue karke dobara check karein.",
+        showRequeueAll: true,
+        showCsv: false
+      },
+      "Pending Allocation": {
+        title: "Bucket 3: Pending Allocation",
+        desc: "Jin records ka record portal par mila, lekin Allocated Date abhi assign nahi hui.",
+        showRequeueAll: true,
+        showCsv: false
+      },
+      "Allocated": {
+        title: "Bucket 4: Allocated (Date Sorted)",
+        desc: "Jin challans ki Allocated Date aa chuki hai — date ke hisaab se sorted.",
+        showRequeueAll: false,
+        showCsv: true
+      }
+    };
 
     function isRunningStandalone() {
       return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
@@ -356,22 +435,32 @@
       loadAllData();
     }
 
-    function selectBucket(bucketName) {
+    function openBucketPage(bucketName) {
       state.activeBucket = bucketName;
-      const map = {
-        "Queued": "bCardQueued",
-        "Not Exist": "bCardNotExist",
-        "Pending Allocation": "bCardNoDate",
-        "Allocated": "bCardAllocated"
-      };
-      Object.values(map).forEach(id => document.getElementById(id).classList.remove("active"));
-      document.getElementById(map[bucketName]).classList.add("active");
+      document.getElementById("bucketFilterInput").value = "";
+      document.getElementById("homeView").classList.add("hidden");
+      document.getElementById("bucketDetailView").classList.remove("hidden");
+
+      const meta = BUCKET_META[bucketName] || { title: bucketName, desc: "", showRequeueAll: false, showCsv: false };
+      document.getElementById("detailPageTitle").textContent = meta.title;
+      document.getElementById("detailPageDesc").textContent = meta.desc;
+      document.getElementById("detailRequeueAllBtn").classList.toggle("hidden", !meta.showRequeueAll);
+      document.getElementById("detailExportCsvBtn").classList.toggle("hidden", !meta.showCsv);
 
       const isAlloc = bucketName === "Allocated";
-      document.getElementById("pendingSection").classList.toggle("hidden", isAlloc);
-      document.getElementById("allocatedSection").classList.toggle("hidden", !isAlloc);
-      document.getElementById("bucketHeading").textContent = "Bucket: " + bucketName;
-      renderAll();
+      document.getElementById("pendingBucketTableWrap").classList.toggle("hidden", isAlloc);
+      document.getElementById("allocatedBucketTableWrap").classList.toggle("hidden", !isAlloc);
+
+      renderBucketPage();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function goBackToHome() {
+      state.activeBucket = null;
+      document.getElementById("bucketDetailView").classList.add("hidden");
+      document.getElementById("homeView").classList.remove("hidden");
+      updateCountsOnly();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     async function loadAllData() {
@@ -383,11 +472,23 @@
         const data = await res.json();
         state.pending = data.pending || [];
         state.allocated = data.allocated || [];
-        renderAll();
+        updateCountsOnly();
+        if (state.activeBucket) {
+          renderBucketPage();
+        }
         setStatus("Synced.");
       } catch (e) {
         setStatus("Sync error: " + e.message);
       }
+    }
+
+    function updateCountsOnly() {
+      const pList = state.pending || [];
+      const aList = state.allocated || [];
+      document.getElementById("cntQueued").textContent = pList.filter(x => x.bucket === "Queued").length;
+      document.getElementById("cntNotExist").textContent = pList.filter(x => x.bucket === "Not Exist").length;
+      document.getElementById("cntNoDate").textContent = pList.filter(x => x.bucket === "Pending Allocation").length;
+      document.getElementById("cntAllocated").textContent = aList.length;
     }
 
     function resizeImageForOCR(file, maxWidth = 1400) {
@@ -493,15 +594,9 @@
     async function triggerAutoCheck() {
       const url = getApiUrl();
       if (!url) return alert("Pehle Web App URL save karein.");
-      const btn = document.getElementById("startCheckBtn");
-      btn.disabled = true;
       setStatus("Background agent ko auto-check signal bheja ja raha hai...");
-      try {
-        await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "triggerCheck" }) });
-        setStatus("Trigger sent! Browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
-      } finally {
-        setTimeout(() => { btn.disabled = false; }, 3000);
-      }
+      await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "triggerCheck" }) });
+      setStatus("Trigger sent! Browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
     }
 
     async function requeueItem(key) {
@@ -511,6 +606,19 @@
       setTimeout(loadAllData, 1000);
     }
 
+    async function requeueCurrentBucket() {
+      const url = getApiUrl();
+      if (!url || !state.activeBucket) return;
+      const items = (state.pending || []).filter(x => x.bucket === state.activeBucket);
+      for (const item of items) {
+        const key = item.challanNo || item.vehicleNo || item.cnrNo;
+        if (key) {
+          await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "requeueEntry", searchValue: key }) });
+        }
+      }
+      setTimeout(loadAllData, 1200);
+    }
+
     async function deleteItem(key) {
       const url = getApiUrl();
       if (!url) return;
@@ -518,21 +626,44 @@
       setTimeout(loadAllData, 1000);
     }
 
-    function renderAll() {
-      const pList = state.pending || [];
-      const aList = state.allocated || [];
+    function renderBucketPage() {
+      const bucket = state.activeBucket;
+      if (!bucket) return;
+      const q = (document.getElementById("bucketFilterInput").value || "").trim().toLowerCase();
 
-      const qCount = pList.filter(x => x.bucket === "Queued").length;
-      const neCount = pList.filter(x => x.bucket === "Not Exist").length;
-      const ndCount = pList.filter(x => x.bucket === "Pending Allocation").length;
-      const alCount = aList.length;
+      if (bucket === "Allocated") {
+        const rows = (state.allocated || []).filter(r => {
+          if (!q) return true;
+          return [r.allocatedDate, r.vehicleNo, r.challanNo, r.caseNo, r.cnr, r.partyName, r.placeOfOffence, r.districtName]
+            .some(v => String(v || "").toLowerCase().includes(q));
+        });
+        document.getElementById("detailCountBadge").textContent = `${rows.length} Allocated Records`;
+        const abody = document.getElementById("allocatedTableBody");
+        abody.innerHTML = rows.length ? rows.map(r => `
+          <tr>
+            <td><span class="badge done">${r.allocatedDate}</span></td>
+            <td><strong>${r.vehicleNo || "-"}</strong></td>
+            <td>${r.challanNo || "-"}</td>
+            <td>${r.caseNo || ""}</td>
+            <td>${r.cnr || ""}</td>
+            <td>${r.partyName || ""}</td>
+            <td>${r.placeOfOffence || ""}</td>
+            <td>${r.districtName || ""}</td>
+            <td>${r.dateOfProceeding || ""}</td>
+            <td>${r.fine || ""}</td>
+          </tr>
+        `).join("") : `<tr><td colspan="10">Is bucket mein koi matching record nahi hai.</td></tr>`;
+        return;
+      }
 
-      document.getElementById("cntQueued").textContent = qCount;
-      document.getElementById("cntNotExist").textContent = neCount;
-      document.getElementById("cntNoDate").textContent = ndCount;
-      document.getElementById("cntAllocated").textContent = alCount;
+      const filtered = (state.pending || []).filter(x => {
+        if (x.bucket !== bucket) return false;
+        if (!q) return true;
+        return [x.challanNo, x.vehicleNo, x.cnrNo, x.partyName, x.offenceDetails, x.remarks, x.status]
+          .some(v => String(v || "").toLowerCase().includes(q));
+      });
 
-      const filtered = pList.filter(x => x.bucket === state.activeBucket);
+      document.getElementById("detailCountBadge").textContent = `${filtered.length} Records`;
       const tbody = document.getElementById("pendingTableBody");
       tbody.innerHTML = filtered.length ? filtered.map((item, idx) => {
         const key = item.challanNo || item.vehicleNo || item.cnrNo;
@@ -555,22 +686,6 @@
           </tr>
         `;
       }).join("") : `<tr><td colspan="10">Is bucket mein koi record nahi hai.</td></tr>`;
-
-      const abody = document.getElementById("allocatedTableBody");
-      abody.innerHTML = aList.length ? aList.map(r => `
-        <tr>
-          <td><span class="badge done">${r.allocatedDate}</span></td>
-          <td><strong>${r.vehicleNo || "-"}</strong></td>
-          <td>${r.challanNo || "-"}</td>
-          <td>${r.caseNo || ""}</td>
-          <td>${r.cnr || ""}</td>
-          <td>${r.partyName || ""}</td>
-          <td>${r.placeOfOffence || ""}</td>
-          <td>${r.districtName || ""}</td>
-          <td>${r.dateOfProceeding || ""}</td>
-          <td>${r.fine || ""}</td>
-        </tr>
-      `).join("") : `<tr><td colspan="10">Abhi koi allocated challan nahi hai.</td></tr>`;
     }
 
     function exportAllocatedCSV() {
