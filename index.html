@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f4c81" />
+  <link rel="manifest" href="./manifest.json" />
   <title>VCourt Smart Challan Command Center</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
@@ -166,7 +167,6 @@
   </header>
 
   <div class="container">
-    <!-- HOME / DASHBOARD VIEW -->
     <div id="homeView">
       <div class="card">
         <div class="row">
@@ -252,7 +252,6 @@
       </div>
     </div>
 
-    <!-- DEDICATED BUCKET DETAIL PAGE VIEW -->
     <div id="bucketDetailView" class="card hidden">
       <div class="detail-header">
         <div class="row">
@@ -356,38 +355,11 @@
              window.navigator.standalone === true;
     }
 
-    (function setupPWA() {
-      const manifest = {
-        name: "VCourt Smart Challan Command Center",
-        short_name: "VCourt Tracker",
-        start_url: "./",
-        display: "standalone",
-        background_color: "#f1f5f9",
-        theme_color: "#0f4c81",
-        icons: [
-          {
-            src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0f4c81"/><text x="96" y="116" font-size="74" font-family="Arial,sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">VC</text></svg>'),
-            sizes: "192x192",
-            type: "image/svg+xml"
-          }
-        ]
-      };
-      const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-      const link = document.createElement("link");
-      link.rel = "manifest";
-      link.href = URL.createObjectURL(blob);
-      document.head.appendChild(link);
-
-      if ("serviceWorker" in navigator) {
-        const swCode = `
-          self.addEventListener("install", e => self.skipWaiting());
-          self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
-          self.addEventListener("fetch", e => {});
-        `;
-        const swBlob = new Blob([swCode], { type: "application/javascript" });
-        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-      }
-    })();
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
 
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
@@ -406,7 +378,7 @@
           document.getElementById("installAppBtn").style.display = "none";
         }
       } else {
-        alert("Browser ke upar right side menu (⋮ ya ...) mein jaakar 'Install app' ya 'Add to Home screen' par click karein.");
+        alert("Browser ke upar right side menu (⋮) mein jaakar 'Install app' par click karein.");
       }
     }
 
@@ -480,15 +452,6 @@
       } catch (e) {
         setStatus("Sync error: " + e.message);
       }
-    }
-
-    function updateCountsOnly() {
-      const pList = state.pending || [];
-      const aList = state.allocated || [];
-      document.getElementById("cntQueued").textContent = pList.filter(x => x.bucket === "Queued").length;
-      document.getElementById("cntNotExist").textContent = pList.filter(x => x.bucket === "Not Exist").length;
-      document.getElementById("cntNoDate").textContent = pList.filter(x => x.bucket === "Pending Allocation").length;
-      document.getElementById("cntAllocated").textContent = aList.length;
     }
 
     function resizeImageForOCR(file, maxWidth = 1400) {
