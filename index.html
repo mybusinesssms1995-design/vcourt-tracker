@@ -171,7 +171,7 @@
   <header>
     <div>
       <h1>VCourt Smart Challan Command Center</h1>
-      <p>Camera Scan Auto-Fill • 4 Smart Buckets • Priority Portal Search • Captcha-Only Human Action</p>
+      <p>Challan-First Priority • 15-Item Batch • +7d / +4d Smart Cooldown • 4 Buckets</p>
     </div>
     <button id="installAppBtn" class="install-btn" onclick="installPWA()">Install App</button>
   </header>
@@ -203,7 +203,7 @@
           <div>
             <div class="b-num" id="cntQueued">0</div>
             <div class="b-title">1. Queued / Ready</div>
-            <div class="b-sub">Nayi entries jo auto-check hongi</div>
+            <div class="b-sub">Batch 15 • Challan priority first</div>
           </div>
           <div class="b-open">Open Bucket Page →</div>
         </div>
@@ -212,7 +212,7 @@
           <div>
             <div class="b-num" id="cntNotExist" style="color: var(--danger);">0</div>
             <div class="b-title">2. Not Exist</div>
-            <div class="b-sub">Portal par record nahi mila</div>
+            <div class="b-sub">+7 din cooldown ke baad auto-due</div>
           </div>
           <div class="b-open" style="color: var(--danger);">Open Bucket Page →</div>
         </div>
@@ -221,7 +221,7 @@
           <div>
             <div class="b-num" id="cntNoDate" style="color: var(--warn);">0</div>
             <div class="b-title">3. Pending Allocation</div>
-            <div class="b-sub">Record mila, date baaki hai</div>
+            <div class="b-sub">+4 din cooldown ke baad auto-due</div>
           </div>
           <div class="b-open" style="color: var(--warn);">Open Bucket Page →</div>
         </div>
@@ -238,7 +238,7 @@
 
       <div class="card">
         <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-          <h3 style="margin: 0;">Smart Challan Entry (Camera Scan + Auto-Fill)</h3>
+          <h3 style="margin: 0;">Smart Challan Entry (Camera Scan + Challan Priority)</h3>
           <div>
             <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleScanFile(event)" />
             <button class="scan-btn" onclick="document.getElementById('cameraInput').click()">Scan Challan Photo / Camera</button>
@@ -250,13 +250,13 @@
         </div>
 
         <div class="grid-2" style="margin-top: 10px;">
-          <input id="challanNoInput" type="text" placeholder="Challan No (e.g. UP3499...)" />
-          <input id="vehicleNoInput" type="text" placeholder="Vehicle No (e.g. UP27AV0071)" />
-          <input id="cnrNoInput" type="text" placeholder="CNR No (optional)" />
+          <input id="challanNoInput" type="text" placeholder="Challan No (Priority #1 — e.g. UP3499...)" />
+          <input id="vehicleNoInput" type="text" placeholder="Vehicle No (Priority #2 — e.g. UP27AV0071)" />
+          <input id="cnrNoInput" type="text" placeholder="CNR No (Priority #3 — optional)" />
           <input id="partyNameInput" type="text" placeholder="Party / Owner Name (optional)" />
           <input id="offenceInput" type="text" placeholder="Offence / Place / Fine Note (optional)" />
           <select id="searchModeSelect">
-            <option value="auto">Smart Priority (Challan / Vehicle Auto)</option>
+            <option value="auto">Challan Priority First (Challan > Vehicle > CNR)</option>
             <option value="challan">Force Search by Challan No</option>
             <option value="vehicle">Force Search by Vehicle No</option>
             <option value="cnr">Force Search by CNR No</option>
@@ -307,6 +307,7 @@
               <th>Party / Offence</th>
               <th>Status</th>
               <th>Last Checked</th>
+              <th>Next Check</th>
               <th>Remarks</th>
               <th>Actions</th>
             </tr>
@@ -345,19 +346,19 @@
     const BUCKET_META = {
       "Queued": {
         title: "Bucket 1: Queued / Ready",
-        desc: "Nayi entries jo next auto-check mein portal par check hongi.",
+        desc: "Nayi ya due entries jo next 15-item auto-check batch mein Challan priority ke saath check hongi.",
         showRequeueAll: false,
         showCsv: false
       },
       "Not Exist": {
-        title: "Bucket 2: Not Exist",
-        desc: "Jin numbers par portal mein 'This number does not exist' aaya. Zaroorat ho to Re-Queue karke dobara check karein.",
+        title: "Bucket 2: Not Exist (+7 Days Cooldown)",
+        desc: "Portal par abhi record nahi aaya — 7 din baad auto-due hokar dobara check hoga.",
         showRequeueAll: true,
         showCsv: false
       },
       "Pending Allocation": {
-        title: "Bucket 3: Pending Allocation",
-        desc: "Jin records ka record portal par mila, lekin Allocated Date abhi assign nahi hui.",
+        title: "Bucket 3: Pending Allocation (+4 Days Cooldown)",
+        desc: "Record portal par mila, Allocated Date baaki hai — 4 din baad auto-due hokar dobara check hoga.",
         showRequeueAll: true,
         showCsv: false
       },
@@ -559,7 +560,7 @@
 
         ocrSummary.textContent =
           `Challan: ${parsed.challanNo || "-"} | Vehicle: ${parsed.vehicleNo || "-"} | CNR: ${parsed.cnrNo || "-"}`;
-        setStatus("Scan complete! Fields auto-fill ho chuke hain — confirm karke Save to Queued dabayein.");
+        setStatus("Scan complete! Challan No priority ke saath fields auto-fill ho chuke hain.");
       } catch (err) {
         ocrSummary.textContent = "Scan error: " + err.message;
         setStatus("OCR scan mein dikkat aayi: " + err.message);
@@ -573,6 +574,16 @@
         document.getElementById(id).value = "";
       });
       document.getElementById("searchModeSelect").value = "auto";
+    }
+
+    function getPriorityValue(item) {
+      const c = (item.challanNo || "").trim().toUpperCase();
+      const v = (item.vehicleNo || "").trim().toUpperCase();
+      const r = (item.cnrNo || "").trim().toUpperCase();
+      if (c) return { type: "challan", value: c };
+      if (v) return { type: "vehicle", value: v };
+      if (r) return { type: "cnr", value: r };
+      return { type: item.searchType || "challan", value: (item.searchValue || "").trim().toUpperCase() };
     }
 
     async function addEntryToQueue() {
@@ -626,9 +637,10 @@
     function renderMobileQuickBar(item) {
       const bar = document.getElementById("mobileQuickBar");
       const wrap = document.getElementById("mobileCopyButtons");
+      const prio = getPriorityValue(item);
       const buttons = [];
       if (item.challanNo) {
-        buttons.push(`<button class="mini" onclick="copyTextImmediate('${item.challanNo}', 'Challan No')">Copy Challan: ${item.challanNo}</button>`);
+        buttons.push(`<button class="mini" onclick="copyTextImmediate('${item.challanNo}', 'Challan No [Priority #1]')">Copy Challan: ${item.challanNo}</button>`);
       }
       if (item.vehicleNo) {
         buttons.push(`<button class="mini secondary" onclick="copyTextImmediate('${item.vehicleNo}', 'Vehicle No')">Copy Vehicle: ${item.vehicleNo}</button>`);
@@ -636,8 +648,8 @@
       if (item.cnrNo) {
         buttons.push(`<button class="mini warn" onclick="copyTextImmediate('${item.cnrNo}', 'CNR No')">Copy CNR: ${item.cnrNo}</button>`);
       }
-      if (!buttons.length && item.searchValue) {
-        buttons.push(`<button class="mini" onclick="copyTextImmediate('${item.searchValue}', 'Search Value')">Copy: ${item.searchValue}</button>`);
+      if (!buttons.length && prio.value) {
+        buttons.push(`<button class="mini" onclick="copyTextImmediate('${prio.value}', 'Search Value')">Copy: ${prio.value}</button>`);
       }
       buttons.push(`<button class="mini success" onclick="window.open('https://vcourts.gov.in/virtualcourt/', '_blank')">Open Portal</button>`);
       wrap.innerHTML = buttons.join("");
@@ -655,17 +667,17 @@
         }
 
         const first = queuedItems[0];
-        const primaryVal = (first.searchValue || first.challanNo || first.vehicleNo || first.cnrNo || "").trim().toUpperCase();
-        copyTextImmediate(primaryVal, "Queued Number");
+        const prio = getPriorityValue(first);
+        copyTextImmediate(prio.value, prio.type === "challan" ? "Challan No" : "Queued Number");
         renderMobileQuickBar(first);
 
-        setStatus(`Mobile Mode: "${primaryVal}" copy kiya gaya hai. UP (Traffic Department) -> Proceed Now -> Paste + Captcha karein.`);
+        setStatus(`Mobile Mode (Challan Priority): "${prio.value}" copy kiya gaya hai. UP (Traffic) -> Proceed Now -> Paste + Captcha karein.`);
         window.open("https://vcourts.gov.in/virtualcourt/", "_blank");
         return;
       }
 
       document.getElementById("mobileQuickBar").classList.add("hidden");
-      setStatus("Background agent ko auto-check signal bheja ja raha hai...");
+      setStatus("Background agent ko auto-check signal (Batch 15, Challan Priority) bheja ja raha hai...");
       await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "triggerCheck" }) });
       setStatus("Trigger sent! Laptop par browser apne aap khul kar saamne aayega — aap sirf Captcha fill karein.");
     }
@@ -682,9 +694,9 @@
       if (!url || !state.activeBucket) return;
       const items = (state.pending || []).filter(x => x.bucket === state.activeBucket);
       for (const item of items) {
-        const key = item.challanNo || item.vehicleNo || item.cnrNo;
-        if (key) {
-          await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "requeueEntry", searchValue: key }) });
+        const prio = getPriorityValue(item);
+        if (prio.value) {
+          await fetch(url, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "requeueEntry", searchValue: prio.value }) });
         }
       }
       setTimeout(() => loadAllData(false), 1200);
@@ -730,14 +742,14 @@
       const filtered = (state.pending || []).filter(x => {
         if (x.bucket !== bucket) return false;
         if (!q) return true;
-        return [x.challanNo, x.vehicleNo, x.cnrNo, x.partyName, x.offenceDetails, x.remarks, x.status]
+        return [x.challanNo, x.vehicleNo, x.cnrNo, x.partyName, x.offenceDetails, x.remarks, x.status, x.nextCheckDate]
           .some(v => String(v || "").toLowerCase().includes(q));
       });
 
       document.getElementById("detailCountBadge").textContent = `${filtered.length} Records`;
       const tbody = document.getElementById("pendingTableBody");
       tbody.innerHTML = filtered.length ? filtered.map((item, idx) => {
-        const key = item.challanNo || item.vehicleNo || item.cnrNo;
+        const prio = getPriorityValue(item);
         const badgeClass = item.bucket === "Not Exist" ? "err" : (item.bucket === "Pending Allocation" ? "" : "info");
         return `
           <tr>
@@ -745,18 +757,19 @@
             <td><strong>${item.challanNo || "-"}</strong></td>
             <td><strong>${item.vehicleNo || "-"}</strong></td>
             <td>${item.cnrNo || "-"}</td>
-            <td><span class="badge info">${item.searchType}: ${item.searchValue}</span></td>
+            <td><span class="badge info">${prio.type}: ${prio.value}</span></td>
             <td>${[item.partyName, item.offenceDetails].filter(Boolean).join(" • ") || "-"}</td>
             <td><span class="badge ${badgeClass}">${item.status || item.bucket}</span></td>
             <td>${item.lastChecked || "-"}</td>
+            <td>${item.nextCheckDate ? `<span class="badge">${item.nextCheckDate}</span>` : "-"}</td>
             <td>${item.remarks || ""}</td>
             <td>
-              ${item.bucket !== "Queued" ? `<button class="mini warn" onclick="requeueItem('${key}')">Re-Queue</button>` : ""}
-              <button class="danger" onclick="deleteItem('${key}')">Remove</button>
+              ${item.bucket !== "Queued" ? `<button class="mini warn" onclick="requeueItem('${prio.value}')">Re-Queue</button>` : ""}
+              <button class="danger" onclick="deleteItem('${prio.value}')">Remove</button>
             </td>
           </tr>
         `;
-      }).join("") : `<tr><td colspan="10">Is bucket mein koi record nahi hai.</td></tr>`;
+      }).join("") : `<tr><td colspan="11">Is bucket mein koi record nahi hai.</td></tr>`;
     }
 
     function exportAllocatedCSV() {
