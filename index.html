@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f4c81" />
   <title>VCourt Smart Challan Command Center</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
@@ -29,6 +30,11 @@
       top: 0;
       z-index: 20;
       box-shadow: 0 2px 8px rgba(15, 76, 129, 0.2);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
     }
     header h1 { margin: 0; font-size: 19px; font-weight: 700; }
     header p { margin: 4px 0 0; font-size: 12px; opacity: 0.92; }
@@ -65,6 +71,7 @@
     button.secondary { background: #475569; }
     button.warn { background: var(--warn); }
     button.scan-btn { background: #7c3aed; }
+    button.install-btn { background: #0284c7; border: 1px solid rgba(255,255,255,0.45); }
     button.danger { background: var(--danger); padding: 6px 10px; font-size: 12px; }
     button.mini { padding: 6px 10px; font-size: 12px; }
 
@@ -124,8 +131,11 @@
 </head>
 <body>
   <header>
-    <h1>VCourt Smart Challan Command Center</h1>
-    <p>Camera Scan Auto-Fill • 4 Smart Buckets • Priority Portal Search • Captcha-Only Human Action</p>
+    <div>
+      <h1>VCourt Smart Challan Command Center</h1>
+      <p>Camera Scan Auto-Fill • 4 Smart Buckets • Priority Portal Search • Captcha-Only Human Action</p>
+    </div>
+    <button id="installAppBtn" class="install-btn" onclick="installPWA()">Install App</button>
   </header>
 
   <div class="container">
@@ -251,6 +261,57 @@
 
   <script>
     let state = { pending: [], allocated: [], activeBucket: "Queued" };
+    let deferredPrompt = null;
+
+    // Dynamic PWA Manifest & Service Worker for Browser Installability
+    (function setupPWA() {
+      const manifest = {
+        name: "VCourt Smart Challan Command Center",
+        short_name: "VCourt Tracker",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#f1f5f9",
+        theme_color: "#0f4c81",
+        icons: [
+          {
+            src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0f4c81"/><text x="96" y="118" font-size="78" font-family="Arial,sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">VC</text></svg>'),
+            sizes: "192x192",
+            type: "image/svg+xml"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+
+      if ("serviceWorker" in navigator) {
+        const swCode = `
+          self.addEventListener("install", e => self.skipWaiting());
+          self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+          self.addEventListener("fetch", e => {});
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    })();
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("installAppBtn").style.display = "inline-block";
+    });
+
+    async function installPWA() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        alert("Browser ke upar right side menu (⋮ ya ...) mein jaakar 'Install app' ya 'Add to Home screen' par click karein.");
+      }
+    }
 
     window.onload = function () {
       const saved = localStorage.getItem("vcourt_api_url") || "";
@@ -308,18 +369,40 @@
       }
     }
 
+    function resizeImageForOCR(file, maxWidth = 1400) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.88));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
     function parseChallanText(rawText) {
       const clean = (rawText || "").replace(/\s+/g, " ").trim();
       const upper = clean.toUpperCase();
 
-      // Challan No pattern (e.g. UP349974260914122249 or long alphanumeric ID)
-      const chMatch = upper.match(/\b([A-Z]{2}\d{12,22})\b/);
-      // Indian Vehicle No pattern (e.g. UP27AV0071 or DL01AB1234)
+      // Challan No (e.g. UP349974260914122249 or alphanumeric 10-24 chars)
+      const chMatch = upper.match(/\b([A-Z]{2}\d{10,22})\b/);
+      // Indian Vehicle No (e.g. UP27AV0071 or UP25A1234)
       const vehMatch = upper.match(/\b([A-Z]{2}\d{1,2}[A-Z]{1,3}\d{3,4})\b/);
-      // CNR pattern (16 chars starting with state code)
+      // CNR No
       const cnrMatch = upper.match(/\b([A-Z]{4}\d{2}\d{7}\d{3})\b/);
-      // Fine amount
-      const fineMatch = clean.match(/(?:fine|amount|rs\.?|₹)\s*[:\-]?\s*([0-9,]{2,7})/i);
+      // Fine / Amount
+      const fineMatch = clean.match(/(?:fine|amount|rs\.?|₹|penalty)\s*[:\-]?\s*([0-9,]{2,7})/i);
 
       return {
         challanNo: chMatch ? chMatch[1] : "",
@@ -336,10 +419,11 @@
       const ocrBox = document.getElementById("ocrBox");
       const ocrSummary = document.getElementById("ocrSummary");
       ocrBox.style.display = "block";
-      ocrSummary.textContent = "Photo/Challan scan ho raha hai, kripya 3-5 second rukein...";
+      ocrSummary.textContent = "Image prepare karke text scan ho raha hai...";
 
       try {
-        const result = await Tesseract.recognize(file, "eng");
+        const imgDataUrl = await resizeImageForOCR(file);
+        const result = await Tesseract.recognize(imgDataUrl, "eng");
         const parsed = parseChallanText(result.data.text || "");
 
         if (parsed.challanNo) document.getElementById("challanNoInput").value = parsed.challanNo;
@@ -351,7 +435,8 @@
           `Challan: ${parsed.challanNo || "-"} | Vehicle: ${parsed.vehicleNo || "-"} | CNR: ${parsed.cnrNo || "-"}`;
         setStatus("Scan complete! Fields auto-fill ho chuke hain — confirm karke Save to Queued dabayein.");
       } catch (err) {
-        ocrSummary.textContent = "Scan mein dikkat aayi: " + err.message;
+        ocrSummary.textContent = "Scan error: " + err.message;
+        setStatus("OCR scan mein dikkat aayi: " + err.message);
       } finally {
         event.target.value = "";
       }
